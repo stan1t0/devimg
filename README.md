@@ -67,23 +67,14 @@ This restricts outbound traffic to an allowlist.
 
 ### Timezone
 
-The image runs in UTC. Pick one of these:
-
-1. an env var
-   ```json
-   "containerEnv": { "TZ": "${localEnv:TZ:America/New_York}" }
-   ```
-2. bind-mount the host's zone file
-   ```json
-   "mounts": ["source=/etc/localtime,target=/etc/localtime,type=bind,readonly"]
-   ```
-   `/etc/localtime` is a symlink on the host, and this behaves inconsistently
-   under rootless podman.
+```json
+"containerEnv": { "TZ": "${localEnv:TZ:America/New_York}" }
+```
 
 ### Rootless podman
 
-Add/merge this so files in the bind-mounted workspace are owned by `dev` (your host
-UID) instead of a subordinate UID:
+Add/merge this so files in the bind-mounted workspace are owned by `dev` (your
+host UID) instead of a subordinate UID:
 
 ```json
 "runArgs": ["--userns=keep-id"]
