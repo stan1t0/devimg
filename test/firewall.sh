@@ -18,5 +18,8 @@ expect_block https://www.google.com
 expect_ok https://api.anthropic.com
 expect_ok https://pypi.org
 expect_ok https://api.github.com/zen
+expect_ok https://models.dev/api.json
+expect_ok https://opencode.ai
+expect_ok https://openrouter.ai/api/v1/models
 expect_ok https://www.debian.org   # from project allowlist
 exit $fail

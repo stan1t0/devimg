@@ -10,6 +10,7 @@ ARG GEF_VERSION=2026.01
 # 2.x requires Ruby >= 3.3; noble ships 3.2
 ARG ONE_GADGET_VERSION=1.10.0
 ARG CLAUDE_CODE_VERSION=stable
+ARG OPENCODE_VERSION=2.4.5
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -94,6 +95,19 @@ RUN install -d /opt/gef \
 # one_gadget.
 RUN gem install one_gadget -v "${ONE_GADGET_VERSION}" --no-document
 
+# opencode: pinned release binary, root-owned, no self-update.
+ENV OPENCODE_DISABLE_AUTOUPDATE=1
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) oc_arch=x64 ;; \
+      arm64) oc_arch=arm64 ;; \
+      *) echo "unsupported arch: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL "https://github.com/sst/opencode/releases/download/v${OPENCODE_VERSION}/opencode-linux-${oc_arch}.tar.gz" \
+       | tar -xz -C /usr/local/bin opencode \
+    && chown root:root /usr/local/bin/opencode \
+    && chmod 0755 /usr/local/bin/opencode \
+    && opencode --version
+
 # User dev (1000:1000) replacing the stock ubuntu user; passwordless sudo.
 RUN userdel -r ubuntu 2>/dev/null || true \
     && groupadd -g 1000 dev \
@@ -102,6 +116,9 @@ RUN userdel -r ubuntu 2>/dev/null || true \
     && chmod 0440 /etc/sudoers.d/dev \
     && install -d -o dev -g dev /commandhistory /home/dev/.claude \
        /home/dev/.cache /home/dev/.cache/uv /home/dev/.local /home/dev/.local/bin \
+       /home/dev/.local/share /home/dev/.local/share/opencode \
+       /home/dev/.local/state /home/dev/.local/state/opencode \
+       /home/dev/.config /home/dev/.config/opencode /home/dev/.cache/opencode \
     && chown -R dev:dev /opt/uv
 
 COPY rootfs/ /

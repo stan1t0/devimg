@@ -8,7 +8,7 @@ A general-purpose development container image for C and Python.
 - `dev` user (1000:1000), passwordless sudo
 - gcc-13 (default) and gcc-14, LLVM 23
 - system python 3.12, uv
-- claude code
+- coding agents: claude code and opencode
 
 ## Usage
 
@@ -21,7 +21,7 @@ A general-purpose development container image for C and Python.
 
 An image can also be tagged by data (`YYYY.MM.DD`) or commit (`sha-<commit>`).
 
-### Claude Code config persistence
+### Agent data persistence
 
 This keeps login and settings across container rebuilds:
 
@@ -32,7 +32,14 @@ This keeps login and settings across container rebuilds:
 ```
 
 `CLAUDE_CONFIG_DIR` already points at `/home/dev/.claude`. Drop
-`-${devcontainerId}` to share one login across all projects.
+`-${devcontainerId}` to share one login across all projects. Analogous for
+opencode:
+
+```json
+"mounts": [
+  "source=devimg-opencode-${devcontainerId},target=/home/dev/.local/share/opencode,type=volume"
+]
+```
 
 ### Egress firewall
 
@@ -45,7 +52,9 @@ This restricts outbound traffic to an allowlist.
 ```
 
 - The base allowlist is `/etc/devimg/firewall-allow.d/base.conf`: GitHub,
-  Anthropic/Claude, PyPI, Ubuntu/LLVM apt, and the VS Code marketplace.
+  Anthropic/Claude, opencode (`models.dev`, `opencode.ai`), OpenRouter, PyPI,
+  Ubuntu/LLVM apt, and the VS Code marketplace. Other model providers go in the
+  project allowlist.
 - To allow more hosts in a project, add `.devcontainer/firewall-allow.conf`. Put
   one domain, IPv4 address or CIDR on each line; `#` starts a comment, and
   `@github` stands for GitHub's IP ranges.
