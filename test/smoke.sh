@@ -71,6 +71,14 @@ check "claude binary owned by dev" bash -c 'test "$(stat -c %U "$(readlink -f "$
 check "CLAUDE_CONFIG_DIR" test "${CLAUDE_CONFIG_DIR:-}" = "/home/dev/.claude"
 check "firewall script installed" test -x /usr/local/bin/init-firewall.sh
 
+section "opencode"
+check "opencode --version" opencode --version
+check "opencode at /usr/local/bin, root-owned" bash -c 'test "$(command -v opencode)" = /usr/local/bin/opencode && test "$(stat -c %U /usr/local/bin/opencode)" = root'
+check "OPENCODE_DISABLE_AUTOUPDATE=1" test "${OPENCODE_DISABLE_AUTOUPDATE:-}" = "1"
+for d in .local/share/opencode .local/state/opencode .config/opencode .cache/opencode; do
+    check "~/$d owned by dev" bash -c "test \"\$(stat -c %U \"\$HOME/$d\")\" = dev"
+done
+
 section "shell"
 check "/commandhistory writable" test -w /commandhistory
 check "bash interactive HISTFILE" bash -ic 'test "$HISTFILE" = /commandhistory/.bash_history'

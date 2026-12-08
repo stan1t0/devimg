@@ -96,7 +96,11 @@ nmap, tcpdump, iproute2, dnsutils, iptables, ipset, curl, wget, jq, git, gh,
 git-delta, ripgrep, fd, fzf, tmux, vim, nano, less, man-db, zip/unzip/xz,
 bash-completion, zsh, locales, tzdata.
 
-### Claude Code
+### Coding agents
+Two agents ship side by side in the one image; each project picks which to
+run. No variant tags.
+
+#### Claude Code
 Three separable pieces:
 1. **Binary — always present.** Installed with the native installer
    (`CLAUDE_CODE_VERSION` ARG, default `stable`) as `dev` at build time, into
@@ -110,6 +114,21 @@ Three separable pieces:
 
 Constraint: never mount a volume over all of `/home/dev` — it hides the
 `claude` binary.
+
+#### opencode
+1. **Binary — always present.** Pinned GitHub release tarball
+   (`OPENCODE_VERSION` ARG, exact version), arch mapped from `TARGETARCH`
+   (`x64`/`arm64`, non-baseline, glibc), installed root-owned to
+   `/usr/local/bin/opencode` — outside `$HOME`. Self-update is disabled with
+   `OPENCODE_DISABLE_AUTOUPDATE=1`; upgrade by bumping the ARG. No Node.
+2. **Data persistence — opt-in.** opencode uses XDG paths. The image
+   pre-creates `~/.local/share/opencode` (auth, sessions, logs),
+   `~/.config/opencode`, `~/.local/state/opencode` and `~/.cache/opencode`
+   owned by `dev`, so a named volume over any of them is `dev`-owned. Only
+   one volume is documented: `~/.local/share/opencode`. Global config
+   belongs in the project's `opencode.json` or the user's dotfiles.
+3. **Egress firewall** — the base list allows `models.dev`, `opencode.ai` and
+   `openrouter.ai`; other providers go in the project allowlist.
 
 ### Firewall
 - Script `/usr/local/bin/init-firewall.sh`, derived from the Claude Code
@@ -128,7 +147,7 @@ Constraint: never mount a volume over all of `/home/dev` — it hides the
 - Self-verifies: `example.com` must be blocked and `api.anthropic.com` reachable,
   else the script fails.
 - Base list contains nothing private: GitHub, Anthropic/Claude endpoints,
-  PyPI, Ubuntu/LLVM apt archives, VS Code marketplace/update hosts.
+  opencode (`models.dev`, `opencode.ai`), OpenRouter, PyPI, Ubuntu/LLVM apt archives, VS Code marketplace/update hosts.
 
 ### Shell
 - Default shell **bash**; zsh installed.
@@ -169,10 +188,14 @@ Constraint: never mount a volume over all of `/home/dev` — it hides the
   `one_gadget --version`, gef loads, `GEF_DISABLE=1` suppresses it,
   `qemu-aarch64 --version`, `gdb-multiarch`.
 - Claude: `claude --version` as `dev`, binary owned by `dev`.
+- opencode: `opencode --version`, binary root-owned in `/usr/local/bin`,
+  `OPENCODE_DISABLE_AUTOUPDATE=1`, XDG dirs owned by `dev`. No network or LLM
+  calls (CI has no keys).
 - Hygiene: `dev` is 1000:1000 with passwordless sudo, no `ubuntu` user,
   metadata label is valid JSON without `customizations`.
 - Firewall (separate run with caps): `example.com` blocked,
-  `api.anthropic.com` and `pypi.org` reachable.
+  `api.anthropic.com`, `pypi.org`, `models.dev`, `opencode.ai` and
+  `openrouter.ai` reachable.
 
 ### Repo layout
 ```
@@ -194,11 +217,12 @@ LICENSE
 ```
 
 ## Size
-About 4.5 GB uncompressed (the apt base layer is about 1.6 GB; then LLVM,
-unminimize, gcc-14, and qemu-user).
+About 4.8 GB uncompressed (the apt base layer is about 1.6 GB; then LLVM,
+unminimize, gcc-14, qemu-user, and the ~270 MB opencode binary).
 
 ## README must cover
-- Minimal usage and the opt-in snippets: Claude config volume, firewall
+- Minimal usage and the opt-in snippets: Claude config volume, opencode data
+  volume, firewall
   (+ project allowlist file), shell history volume, timezone (both options).
 - Rootless podman: `--userns=keep-id` in `runArgs`.
 - Never mount over all of `/home/dev`.
