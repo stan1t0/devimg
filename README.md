@@ -58,6 +58,9 @@ This restricts outbound traffic to an allowlist.
 - To allow more hosts in a project, add `.devcontainer/firewall-allow.conf`. Put
   one domain, IPv4 address or CIDR on each line; `#` starts a comment, and
   `@github` stands for GitHub's IP ranges.
+- `@github` uses GitHub's live `/meta` ranges. That API is rate-limited per IP
+  without auth; if the fetch fails, the script warns and uses a copy baked in
+  at image build time (`/etc/devimg/github-meta.json`).
 - Domains are resolved when the container starts. If a service rotates its IPs,
   restart the container.
 - IPv6 egress is dropped.

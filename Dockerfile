@@ -138,6 +138,24 @@ RUN curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION}" \
     && rm -rf /home/dev/.claude/downloads \
     && claude --version
 
+# Fallback copy of GitHub's meta ranges for init-firewall.sh (IPv4/IPv6
+# web/api/git only). Last layer so GITHUB_META_CACHEBUST refreshes only this.
+# The optional github_token secret avoids the shared-IP rate limit in CI; it is
+# never written to a layer.
+ARG GITHUB_META_CACHEBUST=
+USER root
+RUN --mount=type=secret,id=github_token,required=false \
+    auth=(); \
+    if [ -s /run/secrets/github_token ]; then \
+      auth=(-H "Authorization: Bearer $(cat /run/secrets/github_token)"); \
+    fi; \
+    echo "github meta cachebust: ${GITHUB_META_CACHEBUST:-none}" \
+    && curl -fsS --retry 3 --connect-timeout 10 "${auth[@]}" https://api.github.com/meta \
+       | jq -e '{web, api, git, _fetched: (now | todate)} | select((.web | length > 0) and (.api | length > 0) and (.git | length > 0))' \
+       > /etc/devimg/github-meta.json \
+    && chmod 0644 /etc/devimg/github-meta.json
+USER dev
+
 # Editor-neutral devcontainer defaults (no customizations, caps, or mounts).
 LABEL devcontainer.metadata='[{"remoteUser":"dev","containerUser":"dev","updateRemoteUserUID":true,"init":true}]' \
       org.opencontainers.image.title="devimg" \

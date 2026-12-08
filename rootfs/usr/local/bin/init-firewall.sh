@@ -10,13 +10,16 @@
 #   /etc/devimg/firewall-allow.d/*.conf   (image base list)
 #   the project allowlist, if present
 # Format: one domain, IPv4 address, or IPv4 CIDR per line; '#' comments;
-# '@github' expands to GitHub's published meta ranges.
+# '@github' expands to GitHub's published meta ranges (live, falling back to
+# /etc/devimg/github-meta.json baked at build time).
 set -euo pipefail
 IFS=$'\n\t'
 
 BASE_DIR=/etc/devimg/firewall-allow.d
 PROJECT_FILE="${1:-$PWD/.devcontainer/firewall-allow.conf}"
 IPSET=allowed-domains
+GITHUB_META_URL="${DEVIMG_GITHUB_META_URL:-https://api.github.com/meta}"   # override: tests only
+GITHUB_META_FALLBACK=/etc/devimg/github-meta.json
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "init-firewall: must run as root (use sudo)" >&2
@@ -43,6 +46,9 @@ entries=$(sed -e 's/#.*//' -e 's/[[:space:]]//g' "${sources[@]}" | grep -v '^$' 
 # Preserve Docker's embedded DNS NAT rules before flushing.
 DOCKER_DNS_RULES=$(iptables-save -t nat | grep "127\.0\.0\.11" || true)
 
+# Reset policies too: a re-run would otherwise start under the previous run's
+# DROP policy and be unable to reach GitHub meta.
+iptables -P INPUT ACCEPT; iptables -P OUTPUT ACCEPT; iptables -P FORWARD ACCEPT
 iptables -F; iptables -X
 iptables -t nat -F; iptables -t nat -X
 iptables -t mangle -F; iptables -t mangle -X
@@ -67,11 +73,27 @@ iptables -A OUTPUT -o lo -j ACCEPT
 
 ipset create "$IPSET" hash:net
 
+valid_meta() { jq -e '(.web | length > 0) and (.api | length > 0) and (.git | length > 0)' >/dev/null 2>&1; }
+
+# Live /meta is unauthenticated and rate-limited per source IP (60/h), so on
+# failure fall back to the copy baked into the image at build time.
 add_github() {
     log "fetching GitHub meta ranges"
-    local meta
-    meta=$(curl -fsS --connect-timeout 10 https://api.github.com/meta) || die "failed to fetch GitHub meta"
-    echo "$meta" | jq -e '.web and .api and .git' >/dev/null || die "GitHub meta missing fields"
+    local meta="" resp code msg
+    resp=$(curl -sS --connect-timeout 10 -w '\n%{http_code}' "$GITHUB_META_URL" 2>&1) || true
+    code=${resp##*$'\n'}
+    meta=${resp%$'\n'*}
+    if [ "$code" = 200 ] && valid_meta <<<"$meta"; then
+        :
+    else
+        msg=$(jq -r '.message // empty' <<<"$meta" 2>/dev/null || true)
+        [ -n "$msg" ] || msg=$(head -c 200 <<<"$meta")
+        log "WARNING: GitHub meta fetch failed (HTTP ${code:-none}: ${msg:-no response})"
+        valid_meta <"$GITHUB_META_FALLBACK" \
+            || die "no usable GitHub meta fallback at $GITHUB_META_FALLBACK"
+        meta=$(cat "$GITHUB_META_FALLBACK")
+        log "using baked GitHub meta from $(jq -r '._fetched // "unknown date"' <<<"$meta")"
+    fi
     while read -r cidr; do
         is_cidr4 "$cidr" || die "invalid GitHub CIDR: $cidr"
         ipset add "$IPSET" "$cidr" -exist

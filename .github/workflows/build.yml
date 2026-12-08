@@ -49,6 +49,8 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: devimg:test
+          build-args: GITHUB_META_CACHEBUST=${{ github.run_id }}
+          secrets: github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -89,6 +91,8 @@ jobs:
           push: true
           provenance: false
           sbom: false
+          build-args: GITHUB_META_CACHEBUST=${{ github.run_id }}
+          secrets: github_token=${{ secrets.GITHUB_TOKEN }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

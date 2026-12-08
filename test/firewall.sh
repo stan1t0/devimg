@@ -22,4 +22,20 @@ expect_ok https://models.dev/api.json
 expect_ok https://opencode.ai
 expect_ok https://openrouter.ai/api/v1/models
 expect_ok https://www.debian.org   # from project allowlist
+
+echo "== GitHub meta fallback (live fetch forced to fail)"
+if out=$(sudo DEVIMG_GITHUB_META_URL=https://api.github.com/devimg-does-not-exist \
+        /usr/local/bin/init-firewall.sh 2>&1); then
+    echo "$out" | grep -E 'WARNING: GitHub meta|baked GitHub meta' | sed 's/^/  /'
+    if echo "$out" | grep -q 'using baked GitHub meta'; then
+        echo "  ok   fell back to baked meta"
+    else
+        echo "  FAIL did not use baked meta"; fail=1
+    fi
+else
+    echo "$out" | tail -5 | sed 's/^/       /'
+    echo "  FAIL init-firewall with fallback"; fail=1
+fi
+expect_ok https://api.github.com/zen
+expect_block https://example.com
 exit $fail
