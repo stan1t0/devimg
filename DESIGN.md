@@ -141,6 +141,14 @@ Constraint: never mount a volume over all of `/home/dev` — it hides the
      path passed as the first argument.
 - Format: one domain, IPv4 address, or IPv4 CIDR per line; `#` comments.
   The special token `@github` expands to GitHub's published meta ranges.
+- `/meta` is fetched live, unauthenticated (60 req/h per source IP; shared CI
+  runner IPs hit this). On any failure the script logs the HTTP status and
+  GitHub's message, then falls back to `/etc/devimg/github-meta.json`, baked in
+  the image's last layer (web/api/git ranges plus a `_fetched` timestamp).
+  The build fetch uses an optional BuildKit secret `github_token` (CI passes
+  `GITHUB_TOKEN`; never stored in a layer) and `GITHUB_META_CACHEBUST`
+  (CI: run id) so each CI build refreshes it. No runtime token.
+- Policies are reset to ACCEPT before flushing, so a manual re-run works.
 - Domains are resolved at start; IPs rotating means a container restart may be
   needed (accepted; no DNS proxy).
 - IPv6 egress is dropped when ip6tables is usable (no bypass via v6).
@@ -193,9 +201,11 @@ Constraint: never mount a volume over all of `/home/dev` — it hides the
   calls (CI has no keys).
 - Hygiene: `dev` is 1000:1000 with passwordless sudo, no `ubuntu` user,
   metadata label is valid JSON without `customizations`.
+- Baked GitHub meta exists and is valid.
 - Firewall (separate run with caps): `example.com` blocked,
   `api.anthropic.com`, `pypi.org`, `models.dev`, `opencode.ai` and
-  `openrouter.ai` reachable.
+  `openrouter.ai` reachable; a second run with the live `/meta` fetch forced
+  to fail uses the baked copy and still reaches GitHub.
 
 ### Repo layout
 ```

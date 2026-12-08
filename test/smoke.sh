@@ -70,6 +70,7 @@ check "claude --version" claude --version
 check "claude binary owned by dev" bash -c 'test "$(stat -c %U "$(readlink -f "$(command -v claude)")")" = dev'
 check "CLAUDE_CONFIG_DIR" test "${CLAUDE_CONFIG_DIR:-}" = "/home/dev/.claude"
 check "firewall script installed" test -x /usr/local/bin/init-firewall.sh
+check "baked GitHub meta valid" jq -e '(.web|length>0) and (.api|length>0) and (.git|length>0) and ._fetched' /etc/devimg/github-meta.json
 
 section "opencode"
 check "opencode --version" opencode --version
